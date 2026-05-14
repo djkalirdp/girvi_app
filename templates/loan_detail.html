@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% block title %}{{ loan.girvi_number }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ loan.girvi_number }}</h1>
+    <span class="badge badge-{{ loan.status|lower }} badge-lg">{{ loan.status }}</span>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline" onclick="printGirviSlip()">🖨️ Print Slip</button>
+    {% if loan.status != 'REDEEMED' %}
+    <button class="btn btn-primary" onclick="showRedemption()">💰 Collect Payment</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+
+  <!-- LEFT: Loan Info -->
+  <div class="detail-left">
+    <div class="card">
+      <div class="card-header"><h3>Customer</h3></div>
+      <div class="info-list">
+        <div class="info-row"><span>Name</span><strong>{{ loan.naam }}</strong></div>
+        <div class="info-row"><span>Father's Name</span><span>{{ loan.father_name or '—' }}</span></div>
+        <div class="info-row"><span>Phone</span><span>{{ loan.phone }}</span></div>
+        <div class="info-row"><span>Aadhaar</span><span>{{ loan.aadhaar or '—' }}</span></div>
+        <div class="info-row"><span>Address</span><span>{{ loan.address or '—' }}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Item Details</h3></div>
+      <div class="info-list">
+        <div class="info-row"><span>Type</span><span>{{ loan.item_type or '—' }}</span></div>
+        <div class="info-row"><span>Metal</span><span>{{ loan.metal or '—' }}</span></div>
+        <div class="info-row"><span>Purity</span><span>{{ loan.purity or '—' }}</span></div>
+        <div class="info-row"><span>Weight</span><span>{{ loan.weight }}g</span></div>
+        <div class="info-row"><span>Pieces</span><span>{{ loan.pieces }}</span></div>
+        <div class="info-row"><span>Description</span><span>{{ loan.description or '—' }}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Loan Details</h3></div>
+      <div class="info-list">
+        <div class="info-row"><span>Loan Amount</span><strong>₹{{ "{:,.0f}".format(loan.loan_amount) }}</strong></div>
+        <div class="info-row"><span>Interest Rate</span><span>{{ loan.interest_rate }}% / month</span></div>
+        <div class="info-row"><span>Loan Date</span><span>{{ loan.loan_date }}</span></div>
+        <div class="info-row"><span>Duration</span><span>{{ loan.duration_months }} months</span></div>
+        <div class="info-row"><span>Due Date</span><span>{{ loan.due_date }}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Outstanding + Payments -->
+  <div class="detail-right">
+    <div class="card outstanding-card">
+      <div class="card-header">
+        <h3>Outstanding Calculator</h3>
+        {% if loan.status != 'REDEEMED' %}
+        <div class="calc-date">
+          As of: <input type="date" id="calcDate" value="{{ today }}" onchange="refreshOutstanding()">
+        </div>
+        {% endif %}
+      </div>
+      <div class="outstanding-box">
+        <div class="out-row"><span>Principal</span><span id="outPrincipal">₹{{ "{:,.2f}".format(outstanding.principal) }}</span></div>
+        <div class="out-row"><span>Interest ({{ outstanding.days }} days)</span><span id="outInterest">₹{{ "{:,.2f}".format(outstanding.interest) }}</span></div>
+        <div class="out-row out-total"><span>Total Payable</span><span id="outTotal">₹{{ "{:,.2f}".format(outstanding.total) }}</span></div>
+      </div>
+      {% if loan.status != 'REDEEMED' %}
+      <div class="outstanding-actions">
+        <button class="btn btn-primary btn-full" onclick="showPaymentModal('partial')">💳 Partial Payment</button>
+        <button class="btn btn-success btn-full" onclick="showPaymentModal('full')">✅ Full Redemption</button>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Payment History</h3></div>
+      <table class="table table-sm">
+        <thead>
+          <tr><th>Date</th><th>Paid</th><th>Interest</th><th>Principal</th><th>Remarks</th></tr>
+        </thead>
+        <tbody id="paymentTable">
+        {% for p in payments %}
+        <tr>
+          <td>{{ p.payment_date }}</td>
+          <td><strong>₹{{ "{:,.0f}".format(p.amount_paid) }}</strong></td>
+          <td>₹{{ "{:,.0f}".format(p.interest_adjusted) }}</td>
+          <td>₹{{ "{:,.0f}".format(p.principal_adjusted) }}</td>
+          <td>{{ p.remarks or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="text-align:center;color:#888">No payments yet</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      {% if loan.status == 'REDEEMED' %}
+      <div style="margin-top:12px">
+        <button class="btn btn-outline btn-full" onclick="printReceipt()">🖨️ Print Redemption Receipt</button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- PAYMENT MODAL -->
+<div id="payModal" class="modal hidden">
+  <div class="modal-box">
+    <h2 id="payModalTitle">Collect Payment</h2>
+    <div class="outstanding-box" style="margin-bottom:16px">
+      <div class="out-row"><span>Principal</span><span id="mpPrincipal"></span></div>
+      <div class="out-row"><span>Interest</span><span id="mpInterest"></span></div>
+      <div class="out-row out-total"><span>Total Due</span><span id="mpTotal"></span></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Payment Date</label>
+        <input type="date" id="payDate" value="{{ today }}">
+      </div>
+      <div class="form-group">
+        <label>Amount Received (₹)</label>
+        <input type="number" id="payAmount" min="1" placeholder="Enter amount">
+      </div>
+      <div class="form-group full">
+        <label>Remarks</label>
+        <input type="text" id="payRemarks" placeholder="Optional note">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="submitPayment()">Save Payment</button>
+      <button class="btn btn-outline" onclick="closePayModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT SLIP MODAL -->
+<div id="slipPrintModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h2>Girvi Slips</h2>
+    <div id="slipPrintContent" class="slip-preview"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="doPrintSlip()">🖨️ Print</button>
+      <button class="btn btn-outline" onclick="document.getElementById('slipPrintModal').classList.add('hidden')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT MODAL -->
+<div id="receiptModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h2>Redemption Receipt</h2>
+    <div id="receiptContent" class="slip-preview"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="doPrintReceipt()">🖨️ Print</button>
+      <button class="btn btn-outline" onclick="document.getElementById('receiptModal').classList.add('hidden')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const LOAN_ID = {{ loan.id }};
+let isFullRedemption = false;
+
+async function refreshOutstanding(){
+  const dt = document.getElementById('calcDate').value;
+  const r = await fetch(`/loans/${LOAN_ID}/outstanding?date=${dt}`);
+  const d = await r.json();
+  document.getElementById('outPrincipal').textContent = '₹' + d.principal.toLocaleString('en-IN', {minimumFractionDigits:2});
+  document.getElementById('outInterest').textContent = '₹' + d.interest.toLocaleString('en-IN', {minimumFractionDigits:2});
+  document.getElementById('outTotal').textContent = '₹' + d.total.toLocaleString('en-IN', {minimumFractionDigits:2});
+}
+
+async function showRedemption(){}
+
+async function showPaymentModal(type){
+  isFullRedemption = (type === 'full');
+  const dt = document.getElementById('calcDate') ? document.getElementById('calcDate').value : '{{ today }}';
+  const r = await fetch(`/loans/${LOAN_ID}/outstanding?date=${dt}`);
+  const d = await r.json();
+  document.getElementById('payModalTitle').textContent = isFullRedemption ? 'Full Redemption' : 'Partial Payment';
+  document.getElementById('mpPrincipal').textContent = '₹' + d.principal.toLocaleString('en-IN', {minimumFractionDigits:2});
+  document.getElementById('mpInterest').textContent = '₹' + d.interest.toLocaleString('en-IN', {minimumFractionDigits:2});
+  document.getElementById('mpTotal').textContent = '₹' + d.total.toLocaleString('en-IN', {minimumFractionDigits:2});
+  if(isFullRedemption){
+    document.getElementById('payAmount').value = Math.ceil(d.total);
+    document.getElementById('payAmount').readOnly = true;
+  } else {
+    document.getElementById('payAmount').value = '';
+    document.getElementById('payAmount').readOnly = false;
+  }
+  document.getElementById('payModal').classList.remove('hidden');
+}
+function closePayModal(){ document.getElementById('payModal').classList.add('hidden'); }
+
+async function submitPayment(){
+  const amount = parseFloat(document.getElementById('payAmount').value);
+  if(!amount || amount <= 0){ alert('Enter valid amount'); return; }
+  const url = isFullRedemption ? `/loans/${LOAN_ID}/redeem` : `/loans/${LOAN_ID}/payment`;
+  const payload = {
+    payment_date: document.getElementById('payDate').value,
+    amount: amount,
+    remarks: document.getElementById('payRemarks').value
+  };
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+  const d = await r.json();
+  if(d.success){
+    closePayModal();
+    if(isFullRedemption || d.redeemed){
+      await printReceipt();
+    }
+    location.reload();
+  }
+}
+
+async function printGirviSlip(){
+  const r = await fetch(`/loans/${LOAN_ID}/slip-data`);
+  const d = await r.json();
+  const l = d.loan; const s = d.shop;
+  const slip = (copy) => `
+    <div class="thermal-slip">
+      <div class="slip-shop">${s.name}</div>
+      <div class="slip-addr">${s.address} | ${s.phone}</div>
+      <hr>
+      <div class="slip-row"><span>Girvi No</span><strong>${l.girvi_number}</strong></div>
+      <div class="slip-row"><span>Date</span><span>${l.loan_date}</span></div>
+      <hr>
+      <div class="slip-row"><span>Customer</span><strong>${l.naam}</strong></div>
+      <div class="slip-row"><span>Father's Name</span><span>${l.father_name||'—'}</span></div>
+      <div class="slip-row"><span>Phone</span><span>${l.phone}</span></div>
+      <div class="slip-row"><span>Aadhaar</span><span>${l.aadhaar||'—'}</span></div>
+      <hr>
+      <div class="slip-row"><span>Item</span><span>${l.item_type||'—'}</span></div>
+      <div class="slip-row"><span>Metal / Purity</span><span>${l.metal||''} ${l.purity||''}</span></div>
+      <div class="slip-row"><span>Weight / Pcs</span><span>${l.weight}g / ${l.pieces} pcs</span></div>
+      ${l.description ? `<div class="slip-row"><span>Remarks</span><span>${l.description}</span></div>` : ''}
+      <hr>
+      <div class="slip-row"><span>Loan Amount</span><strong>₹${parseFloat(l.loan_amount).toLocaleString('en-IN')}</strong></div>
+      <div class="slip-row"><span>Interest</span><span>${l.interest_rate}% / month</span></div>
+      <div class="slip-row"><span>Duration</span><span>${l.duration_months} months</span></div>
+      <div class="slip-row"><span>Due Date</span><strong>${l.due_date}</strong></div>
+      <hr>
+      <div class="slip-copy">${copy}</div>
+    </div>`;
+  document.getElementById('slipPrintContent').innerHTML = slip('📋 COPY 1 — CUSTOMER') + slip('📦 COPY 2 — SHOP / POUCH');
+  document.getElementById('slipPrintModal').classList.remove('hidden');
+}
+
+function doPrintSlip(){
+  printHTML(document.getElementById('slipPrintContent').innerHTML, true);
+}
+
+async function printReceipt(){
+  const r = await fetch(`/loans/${LOAN_ID}/receipt-data`);
+  const d = await r.json();
+  const l = d.loan; const s = d.shop;
+  const out = d.outstanding;
+  let payHtml = '';
+  if(d.payments && d.payments.length > 0){
+    payHtml = `<div class="slip-section">Payment History:</div>`;
+    d.payments.forEach(p => {
+      payHtml += `<div class="slip-row"><span>${p.payment_date}</span><span>₹${parseFloat(p.amount_paid).toLocaleString('en-IN')}</span></div>`;
+    });
+  }
+  const totalPaid = d.payments.reduce((s,p) => s + p.amount_paid, 0);
+  const receiptHTML = `
+    <div class="thermal-slip">
+      <div class="slip-shop">${s.name}</div>
+      <div class="slip-addr">${s.address} | ${s.phone}</div>
+      <hr>
+      <div class="slip-section" style="text-align:center;font-weight:bold">REDEMPTION RECEIPT</div>
+      <hr>
+      <div class="slip-row"><span>Girvi No</span><strong>${l.girvi_number}</strong></div>
+      <div class="slip-row"><span>Customer</span><strong>${l.naam}</strong></div>
+      <div class="slip-row"><span>Phone</span><span>${l.phone}</span></div>
+      <div class="slip-row"><span>Item</span><span>${l.item_type||'—'} ${l.metal||''} ${l.purity||''}</span></div>
+      <hr>
+      <div class="slip-row"><span>Loan Date</span><span>${l.loan_date}</span></div>
+      <div class="slip-row"><span>Redeem Date</span><span>${d.today}</span></div>
+      <div class="slip-row"><span>Days</span><span>${out.days} days</span></div>
+      <hr>
+      <div class="slip-row"><span>Principal</span><span>₹${parseFloat(l.loan_amount).toLocaleString('en-IN')}</span></div>
+      ${payHtml}
+      <hr>
+      <div class="slip-row out-total"><span><strong>Total Collected</strong></span><strong>₹${totalPaid.toLocaleString('en-IN',{maximumFractionDigits:0})}</strong></div>
+      <div class="slip-row"><span>Balance</span><span>₹0</span></div>
+      <hr>
+      <div class="slip-copy">✅ ITEM RETURNED TO CUSTOMER</div>
+    </div>`;
+  document.getElementById('receiptContent').innerHTML = receiptHTML;
+  document.getElementById('receiptModal').classList.remove('hidden');
+}
+
+function doPrintReceipt(){
+  printHTML(document.getElementById('receiptContent').innerHTML, false);
+}
+
+function printHTML(content, twocopies){
+  const w = window.open('','_blank','width=420,height=700');
+  w.document.write(`<html><head><title>Print</title>
+  <style>
+    body{font-family:monospace;font-size:12px;margin:0;padding:4px;}
+    .thermal-slip{width:72mm;border:1px dashed #aaa;padding:8px;margin:4px auto;page-break-after:always;}
+    .slip-shop{font-size:14px;font-weight:bold;text-align:center;}
+    .slip-addr{font-size:10px;text-align:center;margin-bottom:4px;}
+    .slip-row{display:flex;justify-content:space-between;margin:3px 0;font-size:11px;}
+    .slip-section{font-size:11px;font-weight:bold;margin:3px 0;}
+    .out-total .slip-row{font-weight:bold;}
+    .slip-copy{text-align:center;font-weight:bold;margin-top:6px;border:1px solid #333;padding:4px;font-size:12px;}
+    hr{border:none;border-top:1px dashed #999;margin:4px 0;}
+    @media print{body{margin:0;} .thermal-slip{border:none;margin:0;width:auto;}}
+  </style></head><body>${content}</body></html>`);
+  w.document.close(); w.focus();
+  setTimeout(()=>{ w.print(); }, 500);
+}
+</script>
+{% endblock %}

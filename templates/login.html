@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — {{ shop_name }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a1a 0%, #2d2416 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .login-wrap {
+    width: 100%;
+    max-width: 380px;
+    padding: 20px;
+  }
+  .login-card {
+    background: white;
+    border-radius: 12px;
+    padding: 36px 32px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+  }
+  .login-logo {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .login-logo .gem { font-size: 40px; }
+  .login-logo h1 { font-size: 20px; font-weight: 700; color: #2c2c2c; margin-top: 8px; }
+  .login-logo p  { font-size: 12px; color: #888; margin-top: 4px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.3px; }
+  .form-group input {
+    width: 100%; padding: 10px 14px;
+    border: 1px solid #ddd; border-radius: 7px;
+    font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus { border-color: #b8860b; }
+  .btn-login {
+    width: 100%; padding: 12px;
+    background: linear-gradient(135deg, #b8860b, #8b6508);
+    color: white; border: none; border-radius: 7px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    margin-top: 8px; transition: opacity 0.2s;
+  }
+  .btn-login:hover { opacity: 0.9; }
+  .error-msg {
+    background: #fdecea; color: #c0392b;
+    border: 1px solid #e9b4b0;
+    border-radius: 7px; padding: 10px 14px;
+    font-size: 13px; margin-bottom: 16px;
+    text-align: center;
+  }
+  .default-hint {
+    text-align: center; font-size: 11px; color: #aaa; margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="gem">💍</div>
+      <h1>{{ shop_name }}</h1>
+      <p>Girvi Management System</p>
+    </div>
+
+    {% if error %}
+    <div class="error-msg">⚠️ {{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="/login">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" name="username" placeholder="Enter username" autofocus autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" name="password" placeholder="Enter password" autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn-login">🔐 Login</button>
+    </form>
+
+    <div class="default-hint">Default: admin / admin123</div>
+  </div>
+</div>
+</body>
+</html>

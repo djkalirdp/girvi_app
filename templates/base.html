@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Girvi Manager{% endblock %} — {{ settings.shop_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<nav class="navbar">
+  <div class="nav-brand">💍 {{ settings.shop_name }}</div>
+  <div class="nav-links">
+    <a href="/" class="{% if request.endpoint=='dashboard' %}active{% endif %}">🏠 Dashboard</a>
+    <a href="/customers" class="{% if request.endpoint=='customers' %}active{% endif %}">👤 Customers</a>
+    <a href="/loans" class="{% if 'loan' in request.endpoint %}active{% endif %}">📋 Loans</a>
+    <a href="/loans/new" class="btn-new">＋ New Girvi</a>
+    <a href="/settings" class="{% if request.endpoint=='settings_page' %}active{% endif %}">⚙️ Settings</a>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;margin-left:8px">
+    <span style="color:#aaa;font-size:12px">👤 {{ session.username }}</span>
+    <a href="/logout" style="color:#e74c3c;font-size:12px;text-decoration:none;padding:4px 10px;border:1px solid #e74c3c;border-radius:12px">Logout</a>
+  </div>
+  <div class="nav-search">
+    <input type="text" id="globalSearch" placeholder="🔍 Girvi No / Customer Name...">
+    <div id="searchResults" class="search-dropdown"></div>
+  </div>
+</nav>
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<!-- PRINT MODAL -->
+<div id="printModal" class="modal hidden">
+  <div class="modal-box">
+    <div id="printContent"></div>
+    <div class="modal-actions">
+      <button onclick="doPrint()" class="btn btn-primary">🖨️ Print</button>
+      <button onclick="closeModal()" class="btn btn-outline">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

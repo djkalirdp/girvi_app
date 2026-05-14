@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Customers</h1>
+  <button class="btn btn-primary" onclick="showAddCustomer()">＋ Add Customer</button>
+</div>
+
+<div class="card">
+  <form method="get" class="search-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search by name or phone...">
+    <button type="submit" class="btn btn-primary">Search</button>
+    {% if q %}<a href="/customers" class="btn btn-outline">Clear</a>{% endif %}
+  </form>
+  <table class="table">
+    <thead>
+      <tr><th>#</th><th>Name</th><th>Father's Name</th><th>Phone</th><th>Aadhaar</th><th>Interest Rate</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+    {% for c in customers %}
+    <tr>
+      <td>{{ c.id }}</td>
+      <td><strong>{{ c.naam }}</strong><br><small>{{ c.address }}</small></td>
+      <td>{{ c.father_name or '—' }}</td>
+      <td>{{ c.phone }}</td>
+      <td>{{ c.aadhaar or '—' }}</td>
+      <td>{{ c.interest_rate }}% / month</td>
+      <td>
+        <button class="btn btn-sm" onclick="viewCustomer({{ c.id }})">View Loans</button>
+        <button class="btn btn-sm btn-outline" onclick="editCustomer({{ c.id }},'{{ c.naam }}','{{ c.father_name or '' }}','{{ c.phone }}','{{ c.aadhaar }}','{{ c.address }}',{{ c.interest_rate }})">Edit</button>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" style="text-align:center;color:#888">No customers found</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- ADD CUSTOMER MODAL -->
+<div id="addModal" class="modal hidden">
+  <div class="modal-box">
+    <h2 id="addModalTitle">Add Customer</h2>
+    <input type="hidden" id="editCid">
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Name *</label>
+        <input type="text" id="f_naam" placeholder="Customer name">
+      </div>
+      <div class="form-group">
+        <label>Father's Name</label>
+        <input type="text" id="f_father_name" placeholder="Father's name">
+      </div>
+      <div class="form-group">
+        <label>Phone</label>
+        <input type="text" id="f_phone" placeholder="10-digit mobile">
+      </div>
+      <div class="form-group">
+        <label>Aadhaar No</label>
+        <input type="text" id="f_aadhaar" placeholder="XXXX-XXXX-XXXX">
+      </div>
+      <div class="form-group full">
+        <label>Address</label>
+        <textarea id="f_address" rows="2" placeholder="Full address"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Interest Rate (% / month)</label>
+        <input type="number" id="f_rate" value="3.0" step="0.1" min="0">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="saveCustomer()">Save</button>
+      <button class="btn btn-outline" onclick="closeAddModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW LOANS MODAL -->
+<div id="viewModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h2 id="viewTitle">Customer Loans</h2>
+    <div id="viewContent"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="document.getElementById('viewModal').classList.add('hidden')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function showAddCustomer(){
+  document.getElementById('addModalTitle').textContent='Add Customer';
+  document.getElementById('editCid').value='';
+  document.getElementById('f_naam').value='';
+  document.getElementById('f_father_name').value='';
+  document.getElementById('f_phone').value='';
+  document.getElementById('f_aadhaar').value='';
+  document.getElementById('f_address').value='';
+  document.getElementById('f_rate').value='3.0';
+  document.getElementById('addModal').classList.remove('hidden');
+}
+function closeAddModal(){ document.getElementById('addModal').classList.add('hidden'); }
+
+function editCustomer(id,naam,father_name,phone,aadhaar,address,rate){
+  document.getElementById('addModalTitle').textContent='Edit Customer';
+  document.getElementById('editCid').value=id;
+  document.getElementById('f_naam').value=naam;
+  document.getElementById('f_father_name').value=father_name==='None'?'':father_name;
+  document.getElementById('f_phone').value=phone;
+  document.getElementById('f_aadhaar').value=aadhaar==='None'?'':aadhaar;
+  document.getElementById('f_address').value=address==='None'?'':address;
+  document.getElementById('f_rate').value=rate;
+  document.getElementById('addModal').classList.remove('hidden');
+}
+
+async function saveCustomer(){
+  const cid = document.getElementById('editCid').value;
+  const payload = {
+    naam: document.getElementById('f_naam').value.trim(),
+    father_name: document.getElementById('f_father_name').value.trim(),
+    phone: document.getElementById('f_phone').value.trim(),
+    aadhaar: document.getElementById('f_aadhaar').value.trim(),
+    address: document.getElementById('f_address').value.trim(),
+    interest_rate: document.getElementById('f_rate').value
+  };
+  if(!payload.naam){ alert('Name is required'); return; }
+  const url = cid ? `/customers/${cid}/edit` : '/customers/add';
+  const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  if(d.success){ location.reload(); }
+}
+
+async function viewCustomer(id){
+  const r = await fetch(`/customers/${id}`);
+  const d = await r.json();
+  const c = d.customer;
+  let html = `<div class="cust-info"><strong>${c.naam}</strong> | ${c.phone} | Rate: ${c.interest_rate}%/month</div>`;
+  html += `<table class="table"><thead><tr><th>Girvi No</th><th>Date</th><th>Amount</th><th>Status</th><th>Outstanding</th><th></th></tr></thead><tbody>`;
+  if(d.loans.length===0){ html += `<tr><td colspan="6" style="text-align:center">No loans</td></tr>`; }
+  d.loans.forEach(l=>{
+    html += `<tr>
+      <td>${l.girvi_number}</td>
+      <td>${l.loan_date}</td>
+      <td>₹${l.loan_amount.toLocaleString('en-IN')}</td>
+      <td><span class="badge badge-${l.status.toLowerCase()}">${l.status}</span></td>
+      <td>₹${l.outstanding.toLocaleString('en-IN',{maximumFractionDigits:0})}</td>
+      <td><a href="/loans/${l.id}" class="btn btn-sm">View</a></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('viewTitle').textContent = `Loans — ${c.naam}`;
+  document.getElementById('viewContent').innerHTML = html;
+  document.getElementById('viewModal').classList.remove('hidden');
+}
+</script>
+{% endblock %}

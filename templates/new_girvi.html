@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}New Girvi Entry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>New Girvi Entry</h1>
+  <div class="girvi-num-badge">{{ girvi_number }}</div>
+</div>
+
+<div class="form-card">
+  <input type="hidden" id="girvi_number" value="{{ girvi_number }}">
+
+  <!-- CUSTOMER SECTION -->
+  <div class="section-title">👤 Customer</div>
+  <div class="form-grid">
+    <div class="form-group full">
+      <label>Search Customer *</label>
+      <div class="autocomplete-wrap">
+        <input type="text" id="custSearch" placeholder="Type name or phone..." autocomplete="off">
+        <div id="custDropdown" class="autocomplete-dropdown hidden"></div>
+      </div>
+      <input type="hidden" id="customer_id">
+      <div id="custSelected" class="selected-cust hidden"></div>
+    </div>
+    <div class="form-group" id="newCustBlock" style="display:none">
+      <button type="button" class="btn btn-outline" onclick="showNewCustForm()">＋ Add New Customer</button>
+    </div>
+  </div>
+
+  <!-- NEW CUSTOMER INLINE FORM -->
+  <div id="newCustForm" class="inline-form hidden">
+    <div class="section-title">New Customer Details</div>
+    <div class="form-grid">
+      <div class="form-group"><label>Name *</label><input type="text" id="nc_naam"></div>
+      <div class="form-group"><label>Father's Name</label><input type="text" id="nc_father_name"></div>
+      <div class="form-group"><label>Phone</label><input type="text" id="nc_phone"></div>
+      <div class="form-group"><label>Aadhaar</label><input type="text" id="nc_aadhaar"></div>
+      <div class="form-group"><label>Interest Rate % / month</label><input type="number" id="nc_rate" value="{{ default_rate }}" step="0.1"></div>
+      <div class="form-group full"><label>Address</label><textarea id="nc_address" rows="2"></textarea></div>
+      <div class="form-group full">
+        <button type="button" class="btn btn-primary" onclick="saveNewCustomer()">Save Customer</button>
+        <button type="button" class="btn btn-outline" onclick="hideNewCustForm()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ITEM SECTION -->
+  <div class="section-title">💍 Item Details</div>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>Item Type</label>
+      <select id="item_type">
+        <option value="">-- Select --</option>
+        <option>Ring</option><option>Chain</option><option>Necklace</option>
+        <option>Bangles</option><option>Earrings</option><option>Bracelet</option>
+        <option>Mangalsutra</option><option>Payal</option><option>Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Metal</label>
+      <select id="metal">
+        <option value="">-- Select --</option>
+        <option>Gold</option><option>Silver</option><option>Platinum</option><option>Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Purity</label>
+      <select id="purity">
+        <option value="">-- Select --</option>
+        <option>24K</option><option>22K</option><option>18K</option><option>14K</option>
+        <option>925 Silver</option><option>Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Gross Weight (grams)</label>
+      <input type="number" id="weight" step="0.001" min="0" placeholder="0.000">
+    </div>
+    <div class="form-group">
+      <label>No. of Pieces</label>
+      <input type="number" id="pieces" value="1" min="1">
+    </div>
+    <div class="form-group full">
+      <label>Description / Remarks</label>
+      <textarea id="description" rows="2" placeholder="Any distinguishing marks, condition, etc."></textarea>
+    </div>
+  </div>
+
+  <!-- LOAN SECTION -->
+  <div class="section-title">💰 Loan Details</div>
+  <div class="form-grid">
+    <div class="form-group">
+      <label>Loan Amount (₹) *</label>
+      <input type="number" id="loan_amount" min="1" placeholder="Enter amount">
+    </div>
+    <div class="form-group">
+      <label>Interest Rate (% / month)</label>
+      <input type="number" id="interest_rate" value="{{ default_rate }}" step="0.1" min="0">
+    </div>
+    <div class="form-group">
+      <label>Loan Date</label>
+      <input type="date" id="loan_date" value="{{ today }}">
+    </div>
+    <div class="form-group">
+      <label>Duration (Months)</label>
+      <select id="duration_months">
+        {% for m in range(1,37) %}
+        <option value="{{ m }}" {% if m == default_dur|int %}selected{% endif %}>{{ m }} Month{% if m > 1 %}s{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Due Date (auto)</label>
+      <input type="text" id="due_date_display" readonly class="readonly-field">
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary btn-lg" onclick="submitLoan()">💾 Save & Print Slips</button>
+    <a href="/loans" class="btn btn-outline btn-lg">Cancel</a>
+  </div>
+</div>
+
+<!-- PRINT SLIPS MODAL -->
+<div id="slipModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h2>Print Girvi Slips</h2>
+    <p>Two copies will print. Copy 1 → Customer, Copy 2 → Pouch</p>
+    <div id="slipPreview" class="slip-preview"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="printSlips()">🖨️ Print Both Copies</button>
+      <a id="afterPrintBtn" href="/loans" class="btn btn-outline">Done</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// Due date auto calc
+function calcDueDate(){
+  const d = document.getElementById('loan_date').value;
+  const m = parseInt(document.getElementById('duration_months').value);
+  if(!d) return;
+  const dt = new Date(d);
+  dt.setMonth(dt.getMonth() + m);
+  document.getElementById('due_date_display').value = dt.toLocaleDateString('en-IN');
+}
+document.getElementById('loan_date').addEventListener('change', calcDueDate);
+document.getElementById('duration_months').addEventListener('change', calcDueDate);
+calcDueDate();
+
+// Customer autocomplete
+let searchTimer;
+document.getElementById('custSearch').addEventListener('input', function(){
+  clearTimeout(searchTimer);
+  const q = this.value.trim();
+  if(q.length < 2){ document.getElementById('custDropdown').classList.add('hidden'); return; }
+  searchTimer = setTimeout(async ()=>{
+    const r = await fetch(`/api/customers/search?q=${encodeURIComponent(q)}`);
+    const data = await r.json();
+    const dd = document.getElementById('custDropdown');
+    if(data.length===0){
+      dd.innerHTML = `<div class="dd-item dd-noresult">No customer found. <a href="#" onclick="showNewCustForm();return false;">Add New?</a></div>`;
+    } else {
+      dd.innerHTML = data.map(c =>
+        `<div class="dd-item" onclick="selectCustomer(${c.id},'${c.naam}','${c.phone}',${c.interest_rate})">
+          <strong>${c.naam}</strong> — ${c.phone}
+          <span class="dd-rate">${c.interest_rate}%/mo</span>
+        </div>`
+      ).join('');
+    }
+    dd.classList.remove('hidden');
+  }, 300);
+});
+
+function selectCustomer(id, naam, phone, rate){
+  document.getElementById('customer_id').value = id;
+  document.getElementById('custSearch').value = '';
+  document.getElementById('custDropdown').classList.add('hidden');
+  document.getElementById('custSelected').innerHTML =
+    `<span>✅ <strong>${naam}</strong> | ${phone} | ${rate}%/mo</span>
+     <a href="#" onclick="clearCustomer();return false;" style="margin-left:8px">✕ Change</a>`;
+  document.getElementById('custSelected').classList.remove('hidden');
+  document.getElementById('interest_rate').value = rate;
+}
+function clearCustomer(){
+  document.getElementById('customer_id').value='';
+  document.getElementById('custSelected').classList.add('hidden');
+}
+
+function showNewCustForm(){
+  document.getElementById('newCustForm').classList.remove('hidden');
+  document.getElementById('custDropdown').classList.add('hidden');
+}
+function hideNewCustForm(){ document.getElementById('newCustForm').classList.add('hidden'); }
+
+async function saveNewCustomer(){
+  const payload = {
+    naam: document.getElementById('nc_naam').value.trim(),
+    father_name: document.getElementById('nc_father_name').value.trim(),
+    phone: document.getElementById('nc_phone').value.trim(),
+    aadhaar: document.getElementById('nc_aadhaar').value.trim(),
+    address: document.getElementById('nc_address').value.trim(),
+    interest_rate: document.getElementById('nc_rate').value
+  };
+  if(!payload.naam){ alert('Name required'); return; }
+  const r = await fetch('/customers/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  if(d.success){
+    // Reload fresh customer list to get ID — search by name
+    const sr = await fetch(`/api/customers/search?q=${encodeURIComponent(payload.naam)}`);
+    const sd = await sr.json();
+    if(sd.length>0){
+      selectCustomer(sd[0].id, sd[0].naam, sd[0].phone, sd[0].interest_rate);
+    }
+    hideNewCustForm();
+  }
+}
+
+async function submitLoan(){
+  const cid = document.getElementById('customer_id').value;
+  if(!cid){ alert('Please select a customer'); return; }
+  const amount = document.getElementById('loan_amount').value;
+  if(!amount || parseFloat(amount)<=0){ alert('Enter loan amount'); return; }
+
+  const payload = {
+    customer_id: cid,
+    loan_amount: amount,
+    interest_rate: document.getElementById('interest_rate').value,
+    loan_date: document.getElementById('loan_date').value,
+    duration_months: document.getElementById('duration_months').value,
+    item_type: document.getElementById('item_type').value,
+    metal: document.getElementById('metal').value,
+    purity: document.getElementById('purity').value,
+    weight: document.getElementById('weight').value || 0,
+    pieces: document.getElementById('pieces').value || 1,
+    description: document.getElementById('description').value
+  };
+
+  const r = await fetch('/loans/new',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  if(d.success){
+    document.getElementById('afterPrintBtn').href = `/loans/${d.loan_id}`;
+    await showSlips(d.loan_id);
+  } else {
+    alert('Error saving loan');
+  }
+}
+
+async function showSlips(lid){
+  const r = await fetch(`/loans/${lid}/slip-data`);
+  const d = await r.json();
+  const l = d.loan; const s = d.shop;
+  const slip = (copy) => `
+    <div class="thermal-slip">
+      <div class="slip-shop">${s.name}</div>
+      <div class="slip-addr">${s.address} | ${s.phone}</div>
+      <hr>
+      <div class="slip-row"><span>Girvi No</span><strong>${l.girvi_number}</strong></div>
+      <div class="slip-row"><span>Date</span><span>${l.loan_date}</span></div>
+      <hr>
+      <div class="slip-row"><span>Customer</span><strong>${l.naam}</strong></div>
+      <div class="slip-row"><span>Father's Name</span><span>${l.father_name||'—'}</span></div>
+      <div class="slip-row"><span>Phone</span><span>${l.phone}</span></div>
+      <div class="slip-row"><span>Aadhaar</span><span>${l.aadhaar||'—'}</span></div>
+      <hr>
+      <div class="slip-row"><span>Item</span><span>${l.item_type||'—'}</span></div>
+      <div class="slip-row"><span>Metal/Purity</span><span>${l.metal||''} ${l.purity||''}</span></div>
+      <div class="slip-row"><span>Weight / Pcs</span><span>${l.weight}g / ${l.pieces} pcs</span></div>
+      ${l.description ? `<div class="slip-row"><span>Remarks</span><span>${l.description}</span></div>` : ''}
+      <hr>
+      <div class="slip-row"><span>Loan Amount</span><strong>₹${parseFloat(l.loan_amount).toLocaleString('en-IN')}</strong></div>
+      <div class="slip-row"><span>Interest</span><span>${l.interest_rate}% / month</span></div>
+      <div class="slip-row"><span>Duration</span><span>${l.duration_months} months</span></div>
+      <div class="slip-row"><span>Due Date</span><strong>${l.due_date}</strong></div>
+      <hr>
+      <div class="slip-copy">${copy}</div>
+    </div>`;
+  document.getElementById('slipPreview').innerHTML = slip('📋 COPY 1 — CUSTOMER') + slip('📦 COPY 2 — SHOP / POUCH');
+  document.getElementById('slipModal').classList.remove('hidden');
+}
+
+function printSlips(){
+  const content = document.getElementById('slipPreview').innerHTML;
+  const w = window.open('','_blank','width=400,height=700');
+  w.document.write(`<html><head><title>Girvi Slips</title>
+  <style>
+    body{font-family:monospace;font-size:12px;margin:0;padding:0;}
+    .thermal-slip{width:72mm;border:1px dashed #999;padding:6px;margin:4px auto;page-break-after:always;}
+    .slip-shop{font-size:14px;font-weight:bold;text-align:center;}
+    .slip-addr{font-size:10px;text-align:center;margin-bottom:4px;}
+    .slip-row{display:flex;justify-content:space-between;margin:2px 0;font-size:11px;}
+    .slip-copy{text-align:center;font-weight:bold;margin-top:6px;border:1px solid #333;padding:3px;}
+    hr{border:none;border-top:1px dashed #999;margin:4px 0;}
+    @media print{.thermal-slip{border:none;margin:0;}}
+  </style></head><body>${content}</body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(()=>{ w.print(); }, 500);
+}
+</script>
+{% endblock %}

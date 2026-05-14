@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>⚙️ Settings</h1>
+</div>
+
+<div class="settings-grid">
+
+  <!-- LEFT -->
+  <div>
+    <div class="form-card">
+      <div class="section-title">🏪 Shop Details</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Shop Name</label>
+          <input type="text" id="shop_name" value="{{ s.shop_name }}">
+        </div>
+        <div class="form-group full">
+          <label>Address (shown on slips)</label>
+          <textarea id="shop_address" rows="2">{{ s.shop_address }}</textarea>
+        </div>
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="text" id="shop_phone" value="{{ s.shop_phone }}">
+        </div>
+      </div>
+
+      <div class="section-title">💰 Loan Defaults</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Default Interest Rate (% / month)</label>
+          <input type="number" id="default_interest_rate" value="{{ s.default_interest_rate }}" step="0.1" min="0">
+        </div>
+        <div class="form-group">
+          <label>Default Duration (months)</label>
+          <input type="number" id="default_duration_months" value="{{ s.default_duration_months }}" min="1" max="36">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary btn-lg" onclick="saveSettings()">💾 Save Settings</button>
+      </div>
+      <div id="saveMsg" class="save-msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div>
+    <div class="form-card">
+      <div class="section-title">🔑 Change Password</div>
+      <div class="form-grid" style="grid-template-columns:1fr">
+        <div class="form-group">
+          <label>Current Password</label>
+          <input type="password" id="old_password" placeholder="Enter current password">
+        </div>
+        <div class="form-group">
+          <label>New Password</label>
+          <input type="password" id="new_password" placeholder="Enter new password">
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <input type="password" id="confirm_password" placeholder="Repeat new password">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="changePassword()">🔒 Update Password</button>
+      </div>
+      <div id="pwdMsg" class="save-msg hidden"></div>
+    </div>
+
+    <div class="form-card" style="margin-top:16px">
+      <div class="section-title">👥 User Management</div>
+      <div id="userList" style="margin-bottom:16px">
+        <div style="color:#888;font-size:13px">Loading...</div>
+      </div>
+      <div style="border-top:1px solid #e0d8c8;padding-top:14px">
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px">➕ Add New User</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Username</label>
+            <input type="text" id="new_username" placeholder="New username">
+          </div>
+          <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="new_user_pwd" placeholder="Password">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addUser()">➕ Add User</button>
+        <div id="userMsg" class="save-msg hidden" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<style>
+.settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media(max-width:768px){ .settings-grid{ grid-template-columns:1fr; } }
+.user-row { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:#f8f4ec; border-radius:6px; margin-bottom:6px; font-size:13px; }
+</style>
+
+<script>
+async function saveSettings(){
+  const payload = {
+    shop_name: document.getElementById('shop_name').value.trim(),
+    shop_address: document.getElementById('shop_address').value.trim(),
+    shop_phone: document.getElementById('shop_phone').value.trim(),
+    default_interest_rate: document.getElementById('default_interest_rate').value,
+    default_duration_months: document.getElementById('default_duration_months').value,
+  };
+  const r = await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d = await r.json();
+  const msg = document.getElementById('saveMsg');
+  msg.classList.remove('hidden');
+  if(d.success){
+    msg.textContent='✅ Settings saved!'; msg.style.background='#d4edda'; msg.style.color='#155724';
+    setTimeout(()=>{ msg.classList.add('hidden'); location.reload(); },1500);
+  }
+}
+
+async function changePassword(){
+  const old_p = document.getElementById('old_password').value;
+  const new_p = document.getElementById('new_password').value;
+  const con_p = document.getElementById('confirm_password').value;
+  const msg = document.getElementById('pwdMsg');
+  msg.classList.remove('hidden');
+  if(!old_p||!new_p){ showMsg(msg,'❌ Fill all fields',false); return; }
+  if(new_p!==con_p){ showMsg(msg,'❌ Passwords do not match',false); return; }
+  if(new_p.length<4){ showMsg(msg,'❌ Min 4 characters required',false); return; }
+  const r = await fetch('/settings/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old_password:old_p,new_password:new_p})});
+  const d = await r.json();
+  if(d.success){
+    showMsg(msg,'✅ Password updated!',true);
+    ['old_password','new_password','confirm_password'].forEach(id=>document.getElementById(id).value='');
+  } else { showMsg(msg,'❌ '+d.error,false); }
+}
+
+async function loadUsers(){
+  const r = await fetch('/settings/users');
+  const users = await r.json();
+  const div = document.getElementById('userList');
+  if(!users.length){ div.innerHTML='<div style="color:#888;font-size:13px">No users found</div>'; return; }
+  div.innerHTML = users.map(u=>`
+    <div class="user-row">
+      <div><strong>👤 ${u.username}</strong><br><small style="color:#888">Added: ${u.created_at}</small></div>
+      <button class="btn btn-sm" style="background:#fdecea;color:#c0392b;border:1px solid #e9b4b0" onclick="deleteUser(${u.id},'${u.username}')">✕ Remove</button>
+    </div>`).join('');
+}
+
+async function addUser(){
+  const username = document.getElementById('new_username').value.trim();
+  const password = document.getElementById('new_user_pwd').value;
+  const msg = document.getElementById('userMsg');
+  msg.classList.remove('hidden');
+  if(!username||!password){ showMsg(msg,'❌ Username and password required',false); return; }
+  const r = await fetch('/settings/add-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+  const d = await r.json();
+  if(d.success){
+    showMsg(msg,'✅ User added!',true);
+    document.getElementById('new_username').value='';
+    document.getElementById('new_user_pwd').value='';
+    loadUsers();
+  } else { showMsg(msg,'❌ '+d.error,false); }
+}
+
+async function deleteUser(id, uname){
+  if(!confirm(`Remove user "${uname}"?`)) return;
+  await fetch(`/settings/delete-user/${id}`,{method:'POST'});
+  loadUsers();
+}
+
+function showMsg(el, text, ok){
+  el.textContent = text;
+  el.style.background = ok ? '#d4edda' : '#fdecea';
+  el.style.color = ok ? '#155724' : '#c0392b';
+  el.classList.remove('hidden');
+  if(ok) setTimeout(()=>el.classList.add('hidden'), 2500);
+}
+
+loadUsers();
+</script>
+{% endblock %}

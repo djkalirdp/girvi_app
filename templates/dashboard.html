@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Dashboard</h1>
+  <span class="date-badge">📅 <span id="todayDate"></span></span>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card blue">
+    <div class="stat-num">{{ active }}</div>
+    <div class="stat-label">Active Loans</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-num">{{ overdue }}</div>
+    <div class="stat-label">Overdue</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-num">{{ redeemed_today }}</div>
+    <div class="stat-label">Redeemed Today</div>
+  </div>
+  <div class="stat-card gold">
+    <div class="stat-num">₹{{ "{:,.0f}".format(today_collection) }}</div>
+    <div class="stat-label">Today's Collection</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Recent Loans</h2>
+    <a href="/loans" class="btn btn-sm">View All</a>
+  </div>
+  <table class="table">
+    <thead>
+      <tr><th>Girvi No</th><th>Customer</th><th>Amount</th><th>Due Date</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for l in recent_loans %}
+    <tr>
+      <td><strong>{{ l.girvi_number }}</strong></td>
+      <td>{{ l.naam }}<br><small>{{ l.phone }}</small></td>
+      <td>₹{{ "{:,.0f}".format(l.loan_amount) }}</td>
+      <td>{{ l.due_date }}</td>
+      <td><span class="badge badge-{{ l.status|lower }}">{{ l.status }}</span></td>
+      <td><a href="/loans/{{ l.id }}" class="btn btn-sm">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" style="text-align:center;color:#888">No loans yet</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-IN', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+</script>
+{% endblock %}
